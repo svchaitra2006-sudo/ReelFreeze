@@ -2,10 +2,18 @@
   const todayKey = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+  const nextMidnightMs = (d = new Date()) => {
+    const n = new Date(d);
+    n.setHours(24, 0, 0, 500);
+    return n.getTime();
+  };
+
   const DEFAULT_STATE = () => ({
+    enabled: true,
     setupComplete: false,
     avatar: "girl",
     dailyLimit: 10,
+    tempLimit: null,
     grayscaleEnabled: true,
     nightCurfew: false,
     studyMode: false,
@@ -24,7 +32,7 @@
 
   const getBaseLimit = (s) => {
     if (s.studyMode) return 0;
-    const base = Math.max(1, Number(s.dailyLimit) || 10);
+    const base = Math.max(1, Number(s.tempLimit || s.dailyLimit) || 10);
     return s.nightCurfew && isCurfewTime() ? Math.max(1, Math.floor(base / 2)) : base;
   };
 
@@ -36,7 +44,10 @@
 
   function normalizeState(raw) {
     const data = Object.assign(DEFAULT_STATE(), raw || {});
+    if (typeof data.enabled !== "boolean") data.enabled = true;
     if (!raw || !raw.avatar) data.avatar = (raw && raw.gender) || "girl";
+    data.dailyLimit = Math.max(1, Math.min(100, Number(data.dailyLimit) || 10));
+    data.tempLimit = Number(data.tempLimit) > 0 ? Math.max(1, Math.min(100, Number(data.tempLimit))) : null;
     if (!data.history || typeof data.history !== "object") data.history = {};
     if (!Array.isArray(data.customRoasts)) data.customRoasts = [];
     return data;
@@ -51,7 +62,7 @@
     if (data.todayDate !== nowKey) {
       const prevDate = data.todayDate;
       const prevCount = Number(data.todayCount) || 0;
-      const prevLimit = Math.max(1, Number(data.dailyLimit) || 10);
+      const prevLimit = Math.max(1, Number(data.tempLimit || data.dailyLimit) || 10);
       const hist = Object.assign({}, data.history);
       hist[prevDate] = { count: prevCount, limit: prevLimit };
       const keys = Object.keys(hist).sort();
@@ -69,14 +80,18 @@
       data.todayDate = nowKey;
       data.todayCount = 0;
       data.bonusReels = 0;
+      data.tempLimit = null;
       Object.assign(patch, {
         history: hist, todayDate: nowKey, todayCount: 0,
-        bonusReels: 0, streak: data.streak, pendingParty: data.pendingParty
+        bonusReels: 0, tempLimit: null, streak: data.streak, pendingParty: data.pendingParty
       });
       changed = true;
     }
     return { data, patch: Object.keys(patch).length ? patch : data, changed };
   }
 
-  globalThis.RFShared = { todayKey, DEFAULT_STATE, isCurfewTime, getBaseLimit, getEffectiveLimit, esc, normalizeState, rolloverIfNeeded };
+  globalThis.RFShared = {
+    todayKey, nextMidnightMs, DEFAULT_STATE, isCurfewTime,
+    getBaseLimit, getEffectiveLimit, esc, normalizeState, rolloverIfNeeded
+  };
 })();

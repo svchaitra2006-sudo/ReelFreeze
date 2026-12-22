@@ -1,11 +1,20 @@
 importScripts("shared.js");
 let rolling = null;
 
+function scheduleMidnightAlarm() {
+  chrome.alarms.create("rf-midnight", { when: RFShared.nextMidnightMs() });
+}
+
 async function updateBadge(data) {
+  if (!data.enabled) {
+    await chrome.action.setBadgeText({ text: "OFF" });
+    await chrome.action.setBadgeBackgroundColor({ color: "#64748b" });
+    return;
+  }
   const count = Number(data.todayCount) || 0;
   const eff = RFShared.getEffectiveLimit(data);
   if (data.studyMode) {
-    await chrome.action.setBadgeText({ text: "OFF" });
+    await chrome.action.setBadgeText({ text: "LOCK" });
     await chrome.action.setBadgeBackgroundColor({ color: "#7c3aed" });
   } else if (count >= eff) {
     await chrome.action.setBadgeText({ text: "STOP" });
@@ -35,17 +44,25 @@ function ensureRollover() {
 
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureRollover();
+  scheduleMidnightAlarm();
   chrome.alarms.create("rf-rollover", { periodInMinutes: 15 });
 });
 
 chrome.runtime.onStartup.addListener(async () => {
   await ensureRollover();
-  const existing = await chrome.alarms.get("rf-rollover");
-  if (!existing) chrome.alarms.create("rf-rollover", { periodInMinutes: 15 });
+  scheduleMidnightAlarm();
+  if (!(await chrome.alarms.get("rf-rollover"))) {
+    chrome.alarms.create("rf-rollover", { periodInMinutes: 15 });
+  }
 });
 
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "rf-rollover") ensureRollover();
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "rf-midnight" || alarm.name === "rf-rollover") {
+    await ensureRollover();
+    if (alarm.name === "rf-midnight" || !(await chrome.alarms.get("rf-midnight"))) {
+      scheduleMidnightAlarm();
+    }
+  }
 });
 
 chrome.storage.onChanged.addListener(async (_, area) => {

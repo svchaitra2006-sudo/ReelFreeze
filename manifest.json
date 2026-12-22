@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ReelFreeze",
-  "version": "1.1.0",
-  "description": "Local-only Instagram Reels tracker with progressive grayscale, roasts, streak outfits, DM rescue, and share cards.",
+  "version": "1.2.0",
+  "description": "Local-only Instagram Reels tracker with ON/OFF switch, 10-Reel roasts, midnight reset, grayscale, streak outfits, DM rescue, and share cards.",
   "permissions": ["storage", "alarms"],
   "host_permissions": ["https://www.instagram.com/*"],
   "background": { "service_worker": "background.js" },

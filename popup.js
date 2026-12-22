@@ -31,7 +31,9 @@ function renderChart(data) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const key = RFShared.todayKey(d);
     const dayLbl = ["S", "M", "T", "W", "T", "F", "S"][d.getDay()];
-    const rec = i === 0 ? { count: data.todayCount, limit: Math.max(1, RFShared.getEffectiveLimit(data)) } : data.history[key] || null;
+    const rec = i === 0
+      ? { count: data.todayCount, limit: Math.max(1, Number(data.tempLimit || data.dailyLimit) || 10) }
+      : data.history[key] || null;
     if (rec && rec.count > maxVal) maxVal = rec.count;
     days.push({ dayLbl, rec });
   }
@@ -48,11 +50,24 @@ async function load() {
   if (changed) await chrome.storage.local.set(patch);
   current = data;
   selectedAvatar = data.avatar || "girl";
+  const isOn = Boolean(data.enabled);
   const eff = RFShared.getEffectiveLimit(data);
   const curfewOn = data.nightCurfew && RFShared.isCurfewTime();
-  $("countBox").textContent = data.studyMode ? "STUDY LOCK (0 limit)" : `${data.todayCount} / ${eff} Reels`;
+  const pBtn = $("powerBtn");
+  pBtn.classList.toggle("on", isOn);
+  pBtn.classList.toggle("off", !isOn);
+  pBtn.textContent = isOn ? "ReelFreeze: ON (Click to Turn Off)" : "ReelFreeze: OFF (Click to Turn On)";
+  $("countBox").textContent = !isOn
+    ? `PAUSED (${data.todayCount} / ${eff} saved)`
+    : data.studyMode
+    ? "STUDY LOCK (0 limit)"
+    : `${data.todayCount} / ${eff} Reels`;
+  $("resetNote").textContent = data.tempLimit
+    ? `Temp limit today: ${data.tempLimit} | Default ${data.dailyLimit} returns at 12:00 AM`
+    : "Resets daily at 12:00 AM local time";
   $("streakBadge").textContent = `${data.streak}d streak${curfewOn ? " | Curfew" : ""}`;
-  $("limitInput").value = data.dailyLimit;
+  $("limitInput").value = data.tempLimit || data.dailyLimit;
+  $("togTempOnly").checked = Boolean(data.tempLimit);
   $("togGray").checked = Boolean(data.grayscaleEnabled);
   $("togCurfew").checked = Boolean(data.nightCurfew);
   $("togStudy").checked = Boolean(data.studyMode);
@@ -61,6 +76,14 @@ async function load() {
   renderAvatars();
   renderChart(data);
 }
+
+$("powerBtn").addEventListener("click", async () => {
+  const next = !current.enabled;
+  await chrome.storage.local.set({ enabled: next });
+  await load();
+  notifyTab("refresh");
+  setMsg(next ? "ReelFreeze turned ON." : "ReelFreeze turned OFF.");
+});
 
 [["togGray", "grayscaleEnabled"], ["togCurfew", "nightCurfew"], ["togStudy", "studyMode"], ["togSound", "soundEnabled"]].forEach(([id, key]) => {
   $(id).addEventListener("change", async () => {
@@ -72,12 +95,21 @@ async function load() {
 
 $("saveBtn").addEventListener("click", async () => {
   const limit = Math.max(1, Math.min(100, parseInt($("limitInput").value, 10) || 10));
-  await chrome.storage.local.set({
-    setupComplete: true, avatar: selectedAvatar, dailyLimit: limit,
+  const tempOnly = $("togTempOnly").checked;
+  const payload = {
+    setupComplete: true, avatar: selectedAvatar,
     grayscaleEnabled: $("togGray").checked, nightCurfew: $("togCurfew").checked,
     studyMode: $("togStudy").checked, soundEnabled: $("togSound").checked
-  });
-  await load(); notifyTab("refresh"); setMsg("Saved!");
+  };
+  if (tempOnly) {
+    payload.tempLimit = limit;
+  } else {
+    payload.dailyLimit = limit;
+    payload.tempLimit = null;
+  }
+  await chrome.storage.local.set(payload);
+  await load(); notifyTab("refresh");
+  setMsg(tempOnly ? `Saved ${limit} for today only (reverts at 12 AM).` : "Saved!");
 });
 
 $("importBtn").addEventListener("click", () => $("importInput").click());
@@ -113,7 +145,7 @@ $("clearRoastsBtn").addEventListener("click", async () => {
 });
 
 $("resetBtn").addEventListener("click", async () => {
-  await chrome.storage.local.set({ todayDate: RFShared.todayKey(), todayCount: 0, bonusReels: 0 });
+  await chrome.storage.local.set({ todayDate: RFShared.todayKey(), todayCount: 0, bonusReels: 0, tempLimit: null });
   await load(); notifyTab("refresh"); setMsg("Count reset to 0.");
 });
 

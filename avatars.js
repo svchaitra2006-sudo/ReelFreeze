@@ -1,23 +1,23 @@
 (() => {
   const DEFAULT_ROASTS = [
-    "Plot twist: none of these Reels are paying your bills.",
-    "Another Reel? Your brain just asked for a refund.",
+    "10 Reels down! Plot twist: none of them are paying your bills.",
+    "Another 10 Reels? Your brain just asked for a quick refund.",
     "Blink twice if the algorithm kidnapped your thumb.",
-    "Quick check: do you even remember the last 3 Reels?",
-    "That 'just one more' turned into a whole documentary.",
+    "10-Reel check: do you even remember the last 3 you watched?",
+    "That 'just one more' quietly became a mini documentary.",
     "Your future self is watching you scroll and sighing.",
-    "Go drink water. Even your phone wants a break.",
+    "Go drink water. Even your screen wants a quick breather.",
     "Do you remember why you opened Instagram? Me neither.",
     "Brake pedals still exist, you know.",
-    "One more swipe and you lose bragging rights today!",
-    "Nice thumb cardio. Shame about the focus.",
-    "Warning: dopamine tank leaking fast. Slow down."
+    "Nice thumb cardio. Time to stretch your eyes for a minute.",
+    "Dopamine tank running low—good spot to pause!",
+    "10 more scrolled! Future-you will thank you for stopping here."
   ];
   const CURFEW_ROASTS = [
     "Past 11:30 PM! Night-Owl Curfew cut your limit in half.",
     "Reels hit harder at midnight, and so does regret at 7 AM.",
-    "Your miniature is in pajamas begging you to go sleep.",
-    "Late-night scrolling ruins tomorrow's morning. Log off!"
+    "Your miniature is in pajamas reminding you to get some sleep.",
+    "Late-night scrolling steals tomorrow's morning. Good time to log off!"
   ];
   const PALETTES = {
     girl: { shirt: "#f472b6", hair: "#3b2314", skin: "#f8cfb2" },
@@ -95,7 +95,7 @@
     ctx.fillStyle = win ? "#fde68a" : "#fca5a5"; ctx.font = "bold 18px sans-serif";
     ctx.fillText(win ? "REELFREEZE FLEX CARD" : "REELFREEZE SHAME CARD", 300, 114);
     ctx.fillStyle = "#ffffff"; ctx.font = "bold 36px sans-serif";
-    ctx.fillText(win ? "DISCIPLINE WIN!" : "CAUGHT DOOMSCROLLING", 300, 166);
+    ctx.fillText(win ? "DISCIPLINE WIN!" : "LIMIT REACHED", 300, 166);
     ctx.save(); ctx.translate(300, 300);
     ctx.fillStyle = p.shirt; roundBox(ctx, -46, 26, 92, 68, 28); ctx.fill();
     if (avatar === "cat") {
@@ -121,7 +121,7 @@
     ctx.fillStyle = "#cbd5e1"; ctx.font = "22px sans-serif";
     ctx.fillText(`Streak: ${streak} day${streak === 1 ? "" : "s"}  |  ${dateStr}`, 300, 538);
     ctx.fillStyle = win ? "#6ee7b7" : "#fca5a5"; ctx.font = "bold 20px sans-serif";
-    ctx.fillText(win ? "Self-control level: LEGENDARY" : "Hand over the phone and touch grass", 300, 594);
+    ctx.fillText(win ? "Self-control level: LEGENDARY" : "Resets automatically at 12:00 AM", 300, 594);
     ctx.fillStyle = "#94a3b8"; ctx.font = "16px sans-serif";
     ctx.fillText("Tracked locally with ReelFreeze", 300, 666);
     c.toBlob((blob) => {
