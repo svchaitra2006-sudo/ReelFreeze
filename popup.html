@@ -1,4 +1,3 @@
-<!-- popup.html -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,54 +5,86 @@
   <title>ReelFreeze</title>
   <style>
     * { box-sizing: border-box; }
-    body { width: 320px; margin: 0; padding: 10px 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; }
+    body { width: 326px; margin: 0; padding: 9px 11px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; }
     .top { display: flex; justify-content: space-between; align-items: center; }
     h1 { font-size: 16px; margin: 0; }
+    .ver { font-size: 9px; color: #64748b; font-weight: 700; margin-left: 5px; }
     .badge { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(251,191,36,0.2); color: #fde68a; }
-    .power-btn { width: 100%; margin: 7px 0 0; padding: 7px 10px; border: none; border-radius: 9px; font-size: 11px; font-weight: 800; cursor: pointer; transition: background 0.15s ease; }
+    .power-btn { width: 100%; margin: 6px 0 0; padding: 6px 10px; border: none; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; }
     .power-btn.on { background: #10b981; color: #052e16; }
     .power-btn.off { background: #475569; color: #f1f5f9; }
-    .stat { background: #1e293b; border-radius: 10px; padding: 7px 8px; text-align: center; margin: 6px 0 3px; font-size: 15px; font-weight: 800; }
-    .reset-note { font-size: 10px; color: #94a3b8; text-align: center; margin-bottom: 5px; }
-    .lbl { font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin: 7px 0 4px; }
+    .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
+    .mbtn { padding: 6px 4px; border-radius: 8px; border: 2px solid #334155; background: #1e293b; color: #cbd5e1; font-size: 10px; font-weight: 800; cursor: pointer; }
+    .mbtn.active-lim { border-color: #10b981; background: rgba(16,185,129,0.18); color: #fff; }
+    .mbtn.active-free { border-color: #3b82f6; background: rgba(59,130,246,0.22); color: #fff; }
+    .counts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
+    .cbox { background: #1e293b; border-radius: 9px; padding: 5px 6px; text-align: center; border: 1.5px solid transparent; }
+    .cbox.active-lim { border-color: rgba(16,185,129,0.55); }
+    .cbox.active-free { border-color: rgba(59,130,246,0.65); }
+    .clbl { font-size: 9px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+    .cval { font-size: 13px; font-weight: 800; margin-top: 1px; }
+    .reset-note { font-size: 9.5px; color: #94a3b8; text-align: center; margin: 4px 0 2px; }
+    .lbl { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin: 6px 0 3px; }
     .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-    .av { padding: 4px 2px; border-radius: 9px; border: 2px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 10px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .av { padding: 3px 2px; border-radius: 8px; border: 2px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 9.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; }
     .av.active { border-color: #f472b6; background: rgba(244,114,182,0.18); color: #fff; }
-    .av-box { width: 32px; height: 32px; }
-    input[type="number"] { width: 100%; padding: 6px 9px; border-radius: 8px; border: 1.5px solid #334155; background: #1e293b; color: #fff; font-size: 13px; }
-    .temp-row { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #cbd5e1; margin-top: 4px; cursor: pointer; }
-    .togs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
-    .tog { display: flex; align-items: center; gap: 5px; background: #1e293b; padding: 5px 7px; border-radius: 8px; font-size: 11px; cursor: pointer; }
-    .row { display: flex; gap: 5px; margin-top: 5px; }
-    button.act { width: 100%; padding: 7px; border: none; border-radius: 8px; font-weight: 800; font-size: 11px; cursor: pointer; margin-top: 6px; }
+    .av-box { width: 28px; height: 28px; }
+    .lim-row { display: flex; align-items: center; gap: 6px; }
+    input[type="number"] { width: 84px; padding: 5px 8px; border-radius: 7px; border: 1.5px solid #334155; background: #1e293b; color: #fff; font-size: 12px; }
+    .temp-row { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #cbd5e1; cursor: pointer; flex: 1; }
+    .togs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; }
+    .tog { display: flex; align-items: center; gap: 5px; background: #1e293b; padding: 4px 7px; border-radius: 7px; font-size: 10.5px; cursor: pointer; }
+    .row { display: flex; gap: 5px; margin-top: 4px; }
+    button.act { width: 100%; padding: 6px; border: none; border-radius: 7px; font-weight: 800; font-size: 10.5px; cursor: pointer; margin-top: 5px; }
     .row button.act { margin-top: 0; flex: 1; }
     .save { background: #10b981; color: #052e16; }
     .pink { background: #ec4899; color: #fff; }
     .dark { background: #334155; color: #f8fafc; }
-    .chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 5px; height: 82px; background: #1e293b; border-radius: 9px; padding: 8px 8px 5px; }
-    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
-    .bar-num { font-size: 9px; line-height: 11px; height: 11px; color: #cbd5e1; flex-shrink: 0; }
+    .chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 5px; height: 64px; background: #1e293b; border-radius: 8px; padding: 6px 8px 4px; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; }
+    .bar-num { font-size: 8.5px; line-height: 10px; height: 10px; color: #cbd5e1; flex-shrink: 0; }
     .bar-num.empty { color: #64748b; }
-    .bar { width: 100%; border-radius: 4px 4px 0 0; min-height: 4px; background: #475569; flex-shrink: 0; }
+    .bar { width: 100%; border-radius: 3px 3px 0 0; min-height: 3px; background: #475569; flex-shrink: 0; }
     .bar.win { background: #10b981; }
     .bar.loss { background: #ef4444; }
-    .bar-day { font-size: 9px; line-height: 11px; height: 11px; color: #94a3b8; font-weight: 700; flex-shrink: 0; }
-    #roastInfo { font-size: 10px; color: #94a3b8; margin-top: 2px; }
-    #msg { font-size: 10px; color: #fde68a; text-align: center; min-height: 14px; margin-top: 4px; }
+    .bar-day { font-size: 8.5px; line-height: 10px; height: 10px; color: #94a3b8; font-weight: 700; flex-shrink: 0; }
+    #roastInfo { font-size: 9.5px; color: #94a3b8; margin-top: 2px; }
+    #msg { font-size: 10px; color: #fde68a; text-align: center; min-height: 13px; margin-top: 3px; }
   </style>
 </head>
 <body>
-  <div class="top"><h1>ReelFreeze</h1><span class="badge" id="streakBadge">0d streak</span></div>
+  <div class="top">
+    <div><h1 style="display:inline;">ReelFreeze</h1><span class="ver">v1.3.0</span></div>
+    <span class="badge" id="streakBadge">0d streak</span>
+  </div>
+
   <button class="power-btn on" id="powerBtn" type="button">ReelFreeze: ON (Click to Turn Off)</button>
-  <div class="stat" id="countBox">0 / 10 Reels</div>
-  <div class="reset-note" id="resetNote">Resets daily at 12:00 AM local time</div>
+
+  <div class="mode-row">
+    <button class="mbtn active-lim" id="modeLimit" type="button">Limit Mode</button>
+    <button class="mbtn" id="modeFree" type="button">Free Count (No Limit)</button>
+  </div>
+
+  <div class="counts">
+    <div class="cbox active-lim" id="limitBox">
+      <div class="clbl">Limit Count</div>
+      <div class="cval" id="limitCountBox">0 / 10</div>
+    </div>
+    <div class="cbox" id="freeBox">
+      <div class="clbl">Free Count (No Limit)</div>
+      <div class="cval" id="freeCountBox">0 Reels</div>
+    </div>
+  </div>
+  <div class="reset-note" id="resetNote">Total today: 0 · Resets 12:00 AM</div>
 
   <div class="lbl">Miniature Avatar</div>
   <div class="grid" id="avatarGrid"></div>
 
-  <div class="lbl">Daily Limit</div>
-  <input type="number" id="limitInput" min="1" max="100" value="10" />
-  <label class="temp-row"><input type="checkbox" id="togTempOnly" />Today only (revert to default at 12:00 AM)</label>
+  <div class="lbl">Daily Limit (Limit Mode Only)</div>
+  <div class="lim-row">
+    <input type="number" id="limitInput" min="1" max="100" value="10" />
+    <label class="temp-row"><input type="checkbox" id="togTempOnly" />Today only (revert at 12 AM)</label>
+  </div>
 
   <div class="togs">
     <label class="tog"><input type="checkbox" id="togGray" />Grayscale</label>
@@ -64,10 +95,10 @@
 
   <button class="act save" id="saveBtn" type="button">Save Settings</button>
 
-  <div class="lbl">7-Day Habit Chart</div>
+  <div class="lbl">7-Day Habit Chart (Total Reels)</div>
   <div class="chart" id="chart"></div>
 
-  <div class="lbl">Custom Roast Pack (Every 10 Reels)</div>
+  <div class="lbl">Custom Roasts (Limit Mode, Every 10 Reels)</div>
   <div class="row">
     <input type="file" id="importInput" accept=".json,application/json" style="display:none;" />
     <button class="act dark" id="importBtn" type="button">Import</button>
@@ -79,8 +110,8 @@
   <div class="row" style="margin-top:6px;">
     <button class="act pink" id="testFreeze" type="button">Test Freeze</button>
     <button class="act pink" id="testParty" type="button">Test Party</button>
+    <button class="act dark" id="resetBtn" type="button">Reset Both</button>
   </div>
-  <button class="act dark" id="resetBtn" type="button">Reset Today's Count</button>
   <div id="msg"></div>
 
   <script src="shared.js"></script>

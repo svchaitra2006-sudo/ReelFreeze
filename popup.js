@@ -42,16 +42,23 @@ function renderChart(data) {
     const key = RFShared.todayKey(d);
     const dayLbl = ["S", "M", "T", "W", "T", "F", "S"][d.getDay()];
     const rec = i === 0
-      ? { count: data.todayCount, limit: Math.max(1, Number(data.tempLimit || data.dailyLimit) || 10) }
+      ? { count: data.todayCount, freeCount: data.freeCount, limit: Math.max(1, Number(data.tempLimit || data.dailyLimit) || 10) }
       : data.history[key] || null;
-    if (rec && rec.count > maxVal) maxVal = rec.count;
+    if (rec) {
+      const tot = (Number(rec.count) || 0) + (Number(rec.freeCount) || 0);
+      if (tot > maxVal) maxVal = tot;
+    }
     days.push({ dayLbl, rec });
   }
   $("chart").innerHTML = days.map(({ dayLbl, rec }) => {
-    const h = rec ? Math.max(6, Math.round((rec.count / maxVal) * 40)) : 4;
-    const cls = !rec ? "" : rec.count <= rec.limit ? "win" : "loss";
+    const fc = rec ? (Number(rec.freeCount) || 0) : 0;
+    const lc = rec ? (Number(rec.count) || 0) : 0;
+    const tot = lc + fc;
+    const h = rec ? Math.max(5, Math.round((tot / maxVal) * 32)) : 3;
+    const cls = !rec ? "" : lc <= rec.limit ? "win" : "loss";
+    const tip = rec ? `Limit: ${lc}/${rec.limit} | Free: ${fc}` : "No data";
     const numCls = rec ? "bar-num" : "bar-num empty";
-    return `<div class="bar-col"><span class="${numCls}">${rec ? rec.count : "–"}</span><div class="bar ${cls}" style="height:${h}px;"></div><span class="bar-day">${dayLbl}</span></div>`;
+    return `<div class="bar-col" title="${tip}"><span class="${numCls}">${rec ? tot : "–"}</span><div class="bar ${cls}" style="height:${h}px;"></div><span class="bar-day">${dayLbl}</span></div>`;
   }).join("");
 }
 
@@ -62,21 +69,32 @@ async function load() {
   current = data;
   selectedAvatar = data.avatar || "girl";
   const isOn = Boolean(data.enabled);
+  const isFree = data.mode === "free";
   const normalLimit = Math.max(1, Number(data.tempLimit || data.dailyLimit) || 10);
-  const eff = RFShared.getEffectiveLimit(data);
-  const curfewOn = data.nightCurfew && RFShared.isCurfewTime();
+  const eff = isFree ? normalLimit : RFShared.getEffectiveLimit(data);
+  const curfewOn = !isFree && data.nightCurfew && RFShared.isCurfewTime();
+  const total = data.todayCount + data.freeCount;
+
   const pBtn = $("powerBtn");
   pBtn.classList.toggle("on", isOn);
   pBtn.classList.toggle("off", !isOn);
   pBtn.textContent = isOn ? "ReelFreeze: ON (Click to Turn Off)" : "ReelFreeze: OFF (Click to Turn On)";
-  $("countBox").textContent = !isOn
-    ? (data.studyMode ? `PAUSED (${data.todayCount} / ${normalLimit} · Study ON)` : `PAUSED (${data.todayCount} / ${eff} saved)`)
-    : data.studyMode
-    ? `STUDY LOCK (${data.todayCount} / ${normalLimit} paused)`
-    : `${data.todayCount} / ${eff} Reels`;
+
+  $("modeLimit").classList.toggle("active-lim", isOn && !isFree);
+  $("modeFree").classList.toggle("active-free", isOn && isFree);
+  $("limitBox").classList.toggle("active-lim", isOn && !isFree);
+  $("freeBox").classList.toggle("active-free", isOn && isFree);
+
+  $("limitCountBox").textContent = data.studyMode && !isFree
+    ? `STUDY (${data.todayCount}/${normalLimit})`
+    : `${data.todayCount} / ${eff}`;
+  $("freeCountBox").textContent = `${data.freeCount} Reels`;
+
+  const stateTag = !isOn ? "PAUSED · " : isFree ? "No limit active · " : "";
   $("resetNote").textContent = data.tempLimit
-    ? `Temp limit today: ${data.tempLimit} | Default ${data.dailyLimit} returns at 12:00 AM`
-    : "Resets daily at 12:00 AM local time";
+    ? `${stateTag}Total: ${total} · Temp ${data.tempLimit} (default ${data.dailyLimit} at 12 AM)`
+    : `${stateTag}Total today: ${total} · Both reset at 12:00 AM`;
+
   $("streakBadge").textContent = `${data.streak}d streak${curfewOn ? " | Curfew" : ""}`;
   $("limitInput").value = data.tempLimit || data.dailyLimit;
   $("togTempOnly").checked = Boolean(data.tempLimit);
@@ -87,6 +105,13 @@ async function load() {
   $("roastInfo").textContent = `${data.customRoasts.length} custom roast${data.customRoasts.length === 1 ? "" : "s"} loaded`;
   renderAvatars();
   renderChart(data);
+}
+
+async function setMode(nextMode) {
+  await chrome.storage.local.set({ mode: nextMode, enabled: true, setupComplete: true });
+  await load();
+  notifyInstagramTabs("refresh");
+  setMsg(nextMode === "free" ? "Free Count ON — no limit, no roasts, no freeze." : "Limit Mode ON — tracking against your limit.");
 }
 
 async function saveSettings() {
@@ -103,14 +128,7 @@ async function saveSettings() {
     studyMode: $("togStudy").checked,
     soundEnabled: $("togSound").checked
   };
-
-  if (tempOnly) {
-    payload.tempLimit = limit;
-  } else {
-    payload.dailyLimit = limit;
-    payload.tempLimit = null;
-  }
-
+  if (tempOnly) { payload.tempLimit = limit; } else { payload.dailyLimit = limit; payload.tempLimit = null; }
   if (limitChanged) {
     payload.todayDate = RFShared.todayKey();
     payload.todayCount = 0;
@@ -122,26 +140,15 @@ async function saveSettings() {
   await load();
   notifyInstagramTabs("refresh");
 
-  const curfewOn = payload.nightCurfew && RFShared.isCurfewTime();
+  const curfewOn = current.mode !== "free" && payload.nightCurfew && RFShared.isCurfewTime();
   const activeEff = curfewOn ? Math.max(1, Math.floor(limit / 2)) : limit;
-
-  if (payload.studyMode) {
-    setMsg("Saved! Uncheck Study Focus to unlock Reels.");
-  } else if (limitChanged) {
-    const curfewNote = curfewOn ? ` (Night Curfew halves ${limit})` : "";
-    setMsg(tempOnly
-      ? `Renewed to 0 / ${activeEff} for today only${curfewNote}.`
-      : `Renewed to 0 / ${activeEff} Reels${curfewNote}!`);
-  } else {
-    setMsg("Settings saved!");
-  }
+  if (payload.studyMode && current.mode === "limit") setMsg("Saved! Uncheck Study Focus to unlock Reels.");
+  else if (limitChanged) setMsg(`Limit renewed to 0 / ${activeEff} (Free Count kept at ${current.freeCount}).`);
+  else setMsg("Settings saved!");
 }
 
 function triggerPreview(action) {
-  if (!current.enabled) {
-    setMsg("Turn ReelFreeze ON first to preview.");
-    return;
-  }
+  if (!current.enabled) { setMsg("Turn ReelFreeze ON first to preview."); return; }
   notifyInstagramTabs(action);
 }
 
@@ -150,8 +157,11 @@ $("powerBtn").addEventListener("click", async () => {
   await chrome.storage.local.set({ enabled: next });
   await load();
   notifyInstagramTabs("refresh");
-  setMsg(next ? "ReelFreeze turned ON." : "ReelFreeze turned OFF.");
+  setMsg(next ? "ReelFreeze turned ON." : "ReelFreeze turned OFF (both counts paused).");
 });
+
+$("modeLimit").addEventListener("click", () => setMode("limit"));
+$("modeFree").addEventListener("click", () => setMode("free"));
 
 [["togGray", "grayscaleEnabled"], ["togCurfew", "nightCurfew"], ["togStudy", "studyMode"], ["togSound", "soundEnabled"]].forEach(([id, key]) => {
   $(id).addEventListener("change", async () => {
@@ -164,10 +174,7 @@ $("powerBtn").addEventListener("click", async () => {
 
 $("saveBtn").addEventListener("click", saveSettings);
 $("limitInput").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    saveSettings();
-  }
+  if (e.key === "Enter") { e.preventDefault(); saveSettings(); }
 });
 
 $("importBtn").addEventListener("click", () => $("importInput").click());
@@ -203,8 +210,8 @@ $("clearRoastsBtn").addEventListener("click", async () => {
 });
 
 $("resetBtn").addEventListener("click", async () => {
-  await chrome.storage.local.set({ todayDate: RFShared.todayKey(), todayCount: 0, bonusReels: 0, tempLimit: null, pendingParty: null });
-  await load(); notifyInstagramTabs("refresh"); setMsg("Count reset to 0.");
+  await chrome.storage.local.set({ todayDate: RFShared.todayKey(), todayCount: 0, freeCount: 0, bonusReels: 0, tempLimit: null, pendingParty: null });
+  await load(); notifyInstagramTabs("refresh"); setMsg("Both counts reset to 0.");
 });
 
 $("testFreeze").addEventListener("click", () => triggerPreview("freeze"));
