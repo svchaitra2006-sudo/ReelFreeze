@@ -5,11 +5,13 @@
   const REALITY = ["made Maggi and ate it hot", "finished a 15-min revision sprint", "drank water and rested your eyes", "replied to friends you left on seen", "sketched a new project idea"];
 
   let state = RFShared.DEFAULT_STATE();
-  let root, pillEl, toastEl, overlayEl, toastTimer, countdownTimer = null;
-  let previewMode = null, ready = false, loadingState = false;
+  let root, pillEl, toastEl, overlayEl, toastTimer, countdownTimer = null, pollId = null;
+  let previewMode = null, ready = false, loadingState = false, pendingReload = false;
   let seenKeys = new Set(), seenVideos = new WeakSet(), mutedByRF = new WeakSet();
   let lastReelKey = null, lastReelEnterAt = 0, fastSkipStreak = 0;
   let lastVideoTime = new WeakMap(), loopCounts = new WeakMap();
+
+  const isContextAlive = () => Boolean(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id);
 
   function resetSeenTracking() {
     seenKeys.clear();
@@ -21,12 +23,29 @@
     loopCounts = new WeakMap();
   }
 
+  function applyIncomingState(next) {
+    const limitOrModeChanged =
+      next.dailyLimit !== state.dailyLimit ||
+      next.tempLimit !== state.tempLimit ||
+      next.bonusReels !== state.bonusReels ||
+      next.studyMode !== state.studyMode ||
+      next.enabled !== state.enabled;
+    if (next.todayDate !== state.todayDate || (next.todayCount === 0 && state.todayCount > 0)) {
+      resetSeenTracking();
+      previewMode = null;
+    } else if (limitOrModeChanged) {
+      previewMode = null;
+    }
+    state = next;
+  }
+
   const isReelsPath = () => /^\/reels?(\/|$)/.test(location.pathname);
   const isDirectPath = () => /^\/direct(\/|$)/.test(location.pathname);
   const isCurfew = () => state.nightCurfew && RFShared.isCurfewTime();
   const isFrozen = () => {
+    if (!state.enabled) return false;
     if (previewMode === "freeze") return true;
-    if (!state.enabled || previewMode === "party" || isDirectPath() || !isReelsPath()) return false;
+    if (previewMode === "party" || isDirectPath() || !isReelsPath()) return false;
     return state.setupComplete && (state.studyMode || state.todayCount >= RFShared.getEffectiveLimit(state));
   };
 
@@ -58,7 +77,9 @@
     let idx = Math.floor(Math.random() * pool.length);
     if (pool.length > 1 && idx === state.lastRoastIdx) idx = (idx + 1) % pool.length;
     state.lastRoastIdx = idx;
-    chrome.storage.local.set({ lastRoastIdx: idx });
+    if (isContextAlive()) {
+      try { chrome.storage.local.set({ lastRoastIdx: idx }); } catch (_) {}
+    }
     return pool[idx];
   }
 
@@ -85,6 +106,18 @@
   function clearOverlay() {
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
     if (overlayEl) { overlayEl.remove(); overlayEl = null; }
+  }
+
+  function teardownOrphan() {
+    if (pollId) { clearInterval(pollId); pollId = null; }
+    clearOverlay();
+    if (toastEl) { toastEl.remove(); toastEl = null; clearTimeout(toastTimer); }
+    if (pillEl) { pillEl.remove(); pillEl = null; }
+    if (document.body) {
+      document.body.classList.remove("rf-gray-on");
+      document.body.style.removeProperty("--rf-filter");
+    }
+    unmuteVideos();
   }
 
   function renderPill() {
@@ -119,6 +152,7 @@
       overlayEl.querySelectorAll(".rf-pick").forEach((x) => x.classList.toggle("active", x === b));
     }));
     overlayEl.querySelector("#rf-s-save").addEventListener("click", async () => {
+      if (!isContextAlive()) { teardownOrphan(); return; }
       const limit = Math.max(1, Math.min(100, parseInt(overlayEl.querySelector("#rf-s-limit").value, 10) || 10));
       state.setupComplete = true; state.enabled = true; state.avatar = pick; state.dailyLimit = limit; state.tempLimit = null;
       await chrome.storage.local.set({ setupComplete: true, enabled: true, avatar: pick, dailyLimit: limit, tempLimit: null });
@@ -134,7 +168,7 @@
     const mins = Math.max(1, Math.round(state.todayCount * 0.75));
     const alt = REALITY[Math.floor(Math.random() * REALITY.length)];
     const freezeMsg = state.studyMode
-      ? "Study Focus is active. Reels stay paused until you switch it off."
+      ? "Study Focus is active. Uncheck it in the toolbar popup to unlock Reels."
       : (state.todayCount > 0 && state.todayCount % 10 === 0)
       ? nextRoast()
       : "Daily limit reached. Your count resets automatically at 12:00 AM.";
@@ -150,9 +184,9 @@
         <button class="rf-btn rf-btn-green" id="rf-go-home" type="button">Leave Reels</button>
         <button class="rf-btn rf-btn-pink" id="rf-shame-card" type="button">Download Shame Card</button>
         ${!state.studyMode && previewMode !== "freeze" ? '<button class="rf-btn rf-btn-dark" id="rf-ap-toggle" type="button">Emergency +3 Reels (Apology Lock)</button>' : ""}
-        ${previewMode === "freeze" ? '<button class="rf-btn rf-btn-dark" id="rf-exit-prev" type="button">Close Preview</button>' : ""}
+        ${previewMode === "freeze" ? '<button class="rf-btn rf-btn-dark" id="rf-exit-prev" type="button">Close Preview (Esc)</button>' : ""}
       </div>
-      <div class="rf-note">${state.studyMode ? "Study Focus is ON. Turn it off in the popup to unlock Reels." : "Resets daily at 12:00 AM local time."}</div>
+      <div class="rf-note">${state.studyMode ? "Study Focus is ON. Uncheck it in the popup to unlock Reels." : "Resets daily at 12:00 AM local time."}</div>
       <div class="rf-apology" id="rf-ap-box" style="display:none;">
         <div class="rf-quote" id="rf-ap-quote"></div>
         <input class="rf-input" id="rf-ap-in" type="text" autocomplete="off" spellcheck="false" placeholder="Type the confession word-for-word (no paste)" />
@@ -188,6 +222,7 @@
           left -= 1;
           if (left > 0) { apGo.textContent = `Unlocking in ${left}s...`; return; }
           clearInterval(countdownTimer); countdownTimer = null;
+          if (!isContextAlive()) { teardownOrphan(); return; }
           state.bonusReels = (Number(state.bonusReels) || 0) + 3;
           await chrome.storage.local.set({ bonusReels: state.bonusReels });
           clearOverlay(); unmuteVideos(); syncUI();
@@ -200,11 +235,13 @@
     if (!ensureRoot()) return;
     clearOverlay();
     RFAvatars.playSound("party", state.soundEnabled);
+    const normalLimit = Math.max(1, Number(state.tempLimit || state.dailyLimit) || 10);
     const c = info ? info.count : state.todayCount;
-    const l = info ? info.limit : Math.max(1, RFShared.getBaseLimit(state));
+    const l = info ? info.limit : (state.studyMode ? normalLimit : Math.max(1, RFShared.getBaseLimit(state)));
     const st = info ? info.streak : state.streak;
     const dStr = info ? info.date : state.todayDate;
     const perk = st >= 7 ? "Disco Dance + Halo unlocked!" : st >= 5 ? "Golden Crown unlocked!" : st >= 3 ? "Cool Sunglasses unlocked!" : "Reach Day 3 streak for Sunglasses!";
+    const lead = info ? `Only <strong>${c} / ${l}</strong> Reels watched.` : `Preview: <strong>${c} / ${l}</strong> Reels today.`;
     const colors = ["#fde047", "#34d399", "#38bdf8", "#f472b6", "#fb923c", "#ffffff"];
     let conf = "";
     for (let i = 0; i < 42; i++) conf += `<div class="rf-confetti" style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-duration:${2.3 + Math.random() * 2.4}s;animation-delay:${Math.random() * 1.8}s;"></div>`;
@@ -213,7 +250,7 @@
       <div class="rf-badge rf-badge-gold">STREAK: ${st} DAY${st === 1 ? "" : "S"}</div>
       <div class="rf-hero">${RFAvatars.getAvatarSvg(state.avatar, "dance", st, false)}</div>
       <div class="rf-title">Woohoo! You Did It!</div>
-      <div class="rf-desc">Only <strong>${c} / ${l}</strong> Reels watched. ${perk}</div>
+      <div class="rf-desc">${lead} ${perk}</div>
       <div class="rf-actions">
         <button class="rf-btn rf-btn-pink" id="rf-flex-card" type="button">Download Flex Card</button>
         <button class="rf-btn rf-btn-green" id="rf-party-ok" type="button">Yay, Close</button>
@@ -223,23 +260,28 @@
     overlayEl.querySelector("#rf-flex-card").addEventListener("click", () => RFAvatars.downloadShareCard({ mode: "win", avatar: state.avatar, count: c, limit: l, streak: st, dateStr: dStr }));
     overlayEl.querySelector("#rf-party-ok").addEventListener("click", async () => {
       previewMode = null;
-      if (state.pendingParty) { state.pendingParty = null; await chrome.storage.local.set({ pendingParty: null }); }
+      if (state.pendingParty && isContextAlive()) {
+        state.pendingParty = null;
+        await chrome.storage.local.set({ pendingParty: null });
+      }
       clearOverlay(); unmuteVideos(); syncUI();
     });
   }
 
   function syncUI() {
     if (!ready) return;
-    applyGrayscale();
-    if (previewMode === "party") { if (!overlayEl || overlayEl.dataset.mode !== "party") renderParty(null); return; }
-    if (previewMode === "freeze") { if (!overlayEl || overlayEl.dataset.mode !== "freeze") renderFreeze(); return; }
     if (!state.enabled) {
+      previewMode = null;
+      applyGrayscale();
       if (toastEl) { toastEl.remove(); toastEl = null; clearTimeout(toastTimer); }
       if (pillEl) { pillEl.remove(); pillEl = null; }
       clearOverlay();
       unmuteVideos();
       return;
     }
+    applyGrayscale();
+    if (previewMode === "party") { if (!overlayEl || overlayEl.dataset.mode !== "party") renderParty(null); return; }
+    if (previewMode === "freeze") { if (!overlayEl || overlayEl.dataset.mode !== "freeze") renderFreeze(); return; }
     renderPill();
     if (!state.setupComplete) { if (!overlayEl || overlayEl.dataset.mode !== "setup") renderSetup(); return; }
     if (isDirectPath()) {
@@ -256,6 +298,7 @@
   }
 
   async function incrementCount(reelKey) {
+    if (!isContextAlive()) { teardownOrphan(); return; }
     if (!state.enabled || !state.setupComplete || state.studyMode || state.todayCount >= RFShared.getEffectiveLimit(state)) return;
     const now = Date.now();
     if (lastReelKey !== null && lastReelKey !== reelKey) {
@@ -280,6 +323,7 @@
   }
 
   function checkReelChange() {
+    if (!isContextAlive()) { teardownOrphan(); return; }
     if (!ready || !state.setupComplete) return;
     if (state.todayDate !== RFShared.todayKey()) { loadState(); return; }
     if (!state.enabled || !isReelsPath() || isDirectPath() || isFrozen()) { syncUI(); return; }
@@ -295,14 +339,24 @@
     if (active && !seenVideos.has(active)) { seenVideos.add(active); incrementCount(`v-${Math.random()}`); }
   }
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && previewMode) {
+      previewMode = null;
+      clearOverlay();
+      unmuteVideos();
+      syncUI();
+    }
+  });
+
   document.addEventListener("play", (e) => {
+    if (!isContextAlive()) return;
     if (isFrozen() && e.target && e.target.tagName === "VIDEO") {
       try { if (!e.target.muted) { mutedByRF.add(e.target); e.target.muted = true; } e.target.pause(); } catch (_) {}
     }
   }, true);
 
   document.addEventListener("timeupdate", (e) => {
-    if (!ready || !state.enabled || isFrozen() || !isReelsPath() || !e.target || e.target.tagName !== "VIDEO") return;
+    if (!isContextAlive() || !ready || !state.enabled || isFrozen() || !isReelsPath() || !e.target || e.target.tagName !== "VIDEO") return;
     const v = e.target, curr = v.currentTime || 0, prev = lastVideoTime.get(v) || 0;
     if (v.duration > 3 && prev > v.duration * 0.7 && curr < 1.5) {
       const loops = (loopCounts.get(v) || 1) + 1;
@@ -313,37 +367,42 @@
   }, true);
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && ready && state.todayDate !== RFShared.todayKey()) loadState();
+    if (isContextAlive() && !document.hidden && ready && state.todayDate !== RFShared.todayKey()) loadState();
   });
   window.addEventListener("focus", () => {
-    if (ready && state.todayDate !== RFShared.todayKey()) loadState();
+    if (isContextAlive() && ready && state.todayDate !== RFShared.todayKey()) loadState();
   });
 
   if (window.navigation && typeof window.navigation.addEventListener === "function") {
-    window.navigation.addEventListener("currententrychange", () => setTimeout(checkReelChange, 120));
+    window.navigation.addEventListener("currententrychange", () => {
+      if (isContextAlive()) setTimeout(checkReelChange, 120);
+    });
   }
 
   chrome.storage.onChanged.addListener(async (_, area) => {
+    if (!isContextAlive()) { teardownOrphan(); return; }
     if (area === "local" && ready) {
-      const next = RFShared.normalizeState(await chrome.storage.local.get(null));
-      if (next.todayDate !== state.todayDate || (next.todayCount === 0 && state.todayCount > 0)) {
-        resetSeenTracking();
-        previewMode = null;
-      }
-      state = next;
+      applyIncomingState(RFShared.normalizeState(await chrome.storage.local.get(null)));
       syncUI();
     }
   });
 
   chrome.runtime.onMessage.addListener((msg) => {
+    if (!isContextAlive()) { teardownOrphan(); return; }
     if (!msg || msg.type !== "RF_ACTION") return;
-    if (msg.action === "freeze") { previewMode = "freeze"; syncUI(); }
-    else if (msg.action === "party") { previewMode = "party"; syncUI(); }
-    else if (msg.action === "refresh") loadState();
+    if (msg.action === "freeze") {
+      if (state.enabled) { previewMode = "freeze"; syncUI(); }
+    } else if (msg.action === "party") {
+      if (state.enabled) { previewMode = "party"; syncUI(); }
+    } else if (msg.action === "refresh") {
+      previewMode = null;
+      loadState();
+    }
   });
 
   async function loadState() {
-    if (loadingState) return;
+    if (!isContextAlive()) { teardownOrphan(); return; }
+    if (loadingState) { pendingReload = true; return; }
     loadingState = true;
     try {
       try {
@@ -351,21 +410,25 @@
           chrome.runtime.sendMessage({ type: "RF_ROLLOVER" }, () => { void chrome.runtime.lastError; res(); });
         });
       } catch (_) {}
+      if (!isContextAlive()) { teardownOrphan(); return; }
       const raw = await chrome.storage.local.get(null);
       const { data, patch, changed } = RFShared.rolloverIfNeeded(raw);
       if (changed) await chrome.storage.local.set(patch);
-      if (data.todayDate !== state.todayDate || (data.todayCount === 0 && state.todayCount > 0)) {
-        resetSeenTracking();
-        previewMode = null;
-      }
-      state = data;
+      applyIncomingState(data);
       ready = true;
       syncUI();
     } finally {
       loadingState = false;
+      if (pendingReload) {
+        pendingReload = false;
+        loadState();
+      }
     }
   }
 
   loadState();
-  setInterval(checkReelChange, 700);
+  pollId = setInterval(() => {
+    if (!isContextAlive()) { teardownOrphan(); return; }
+    checkReelChange();
+  }, 700);
 })();
