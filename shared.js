@@ -1,0 +1,82 @@
+(() => {
+  const todayKey = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  const DEFAULT_STATE = () => ({
+    setupComplete: false,
+    avatar: "girl",
+    dailyLimit: 10,
+    grayscaleEnabled: true,
+    nightCurfew: false,
+    studyMode: false,
+    soundEnabled: true,
+    customRoasts: [],
+    todayDate: todayKey(),
+    todayCount: 0,
+    bonusReels: 0,
+    streak: 0,
+    lastRoastIdx: -1,
+    pendingParty: null,
+    history: {}
+  });
+
+  const isCurfewTime = (d = new Date()) => (d.getHours() === 23 && d.getMinutes() >= 30) || d.getHours() < 5;
+
+  const getBaseLimit = (s) => {
+    if (s.studyMode) return 0;
+    const base = Math.max(1, Number(s.dailyLimit) || 10);
+    return s.nightCurfew && isCurfewTime() ? Math.max(1, Math.floor(base / 2)) : base;
+  };
+
+  const getEffectiveLimit = (s) => (s.studyMode ? 0 : getBaseLimit(s) + (Number(s.bonusReels) || 0));
+
+  const esc = (str) => String(str).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+
+  function normalizeState(raw) {
+    const data = Object.assign(DEFAULT_STATE(), raw || {});
+    if (!raw || !raw.avatar) data.avatar = (raw && raw.gender) || "girl";
+    if (!data.history || typeof data.history !== "object") data.history = {};
+    if (!Array.isArray(data.customRoasts)) data.customRoasts = [];
+    return data;
+  }
+
+  function rolloverIfNeeded(raw) {
+    const data = normalizeState(raw);
+    const nowKey = todayKey();
+    const patch = {};
+    let changed = !raw || Object.keys(raw).length === 0;
+    if (raw && !raw.avatar && raw.gender) { patch.avatar = raw.gender; changed = true; }
+    if (data.todayDate !== nowKey) {
+      const prevDate = data.todayDate;
+      const prevCount = Number(data.todayCount) || 0;
+      const prevLimit = Math.max(1, Number(data.dailyLimit) || 10);
+      const hist = Object.assign({}, data.history);
+      hist[prevDate] = { count: prevCount, limit: prevLimit };
+      const keys = Object.keys(hist).sort();
+      while (keys.length > 30) delete hist[keys.shift()];
+      if (data.setupComplete) {
+        if (prevCount <= prevLimit) {
+          data.streak = (Number(data.streak) || 0) + 1;
+          data.pendingParty = { date: prevDate, count: prevCount, limit: prevLimit, streak: data.streak };
+        } else {
+          data.streak = 0;
+          data.pendingParty = null;
+        }
+      }
+      data.history = hist;
+      data.todayDate = nowKey;
+      data.todayCount = 0;
+      data.bonusReels = 0;
+      Object.assign(patch, {
+        history: hist, todayDate: nowKey, todayCount: 0,
+        bonusReels: 0, streak: data.streak, pendingParty: data.pendingParty
+      });
+      changed = true;
+    }
+    return { data, patch: Object.keys(patch).length ? patch : data, changed };
+  }
+
+  globalThis.RFShared = { todayKey, DEFAULT_STATE, isCurfewTime, getBaseLimit, getEffectiveLimit, esc, normalizeState, rolloverIfNeeded };
+})();

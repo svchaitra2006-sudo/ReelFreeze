@@ -1,17 +1,16 @@
 {
   "manifest_version": 3,
   "name": "ReelFreeze",
-  "version": "1.0.0",
-  "description": "Local-only Instagram Reels counter with rotating guilt messages, freeze lock, and dancing celebrations.",
-  "permissions": ["storage"],
-  "action": {
-    "default_popup": "popup.html",
-    "default_title": "ReelFreeze"
-  },
+  "version": "1.1.0",
+  "description": "Local-only Instagram Reels tracker with progressive grayscale, roasts, streak outfits, DM rescue, and share cards.",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["https://www.instagram.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "ReelFreeze" },
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*"],
-      "js": ["content.js"],
+      "js": ["shared.js", "avatars.js", "content.js"],
       "css": ["styles.css"],
       "run_at": "document_idle"
     }
