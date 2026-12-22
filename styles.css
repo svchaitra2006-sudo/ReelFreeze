@@ -1,0 +1,36 @@
+#rf-root { all: initial; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; color: #f8fafc; }
+#rf-root * { box-sizing: border-box; font-family: inherit; }
+.rf-pill { position: fixed; right: 18px; bottom: 18px; pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; background: rgba(15,23,42,0.92); color: #f8fafc; border: 1.5px solid rgba(244,114,182,0.5); border-radius: 999px; box-shadow: 0 10px 28px rgba(0,0,0,0.45); }
+.rf-mini-sm { width: 42px; height: 42px; flex-shrink: 0; }
+.rf-pill-count { font-size: 14px; font-weight: 800; line-height: 1.15; }
+.rf-pill-sub { font-size: 11px; color: #94a3b8; }
+.rf-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 390px; pointer-events: auto; background: #1e1b4b; border: 2px solid #f472b6; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 16px 36px rgba(0,0,0,0.55); animation: rf-drop 0.25s ease; }
+.rf-toast-tag { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: #f472b6; text-transform: uppercase; }
+.rf-toast-msg { font-size: 13px; font-weight: 600; line-height: 1.35; margin-top: 2px; color: #fff; }
+.rf-overlay { position: fixed; inset: 0; pointer-events: auto; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.rf-freeze { background: radial-gradient(circle at top, #1e293b 0%, #09090b 82%); backdrop-filter: blur(12px); }
+.rf-party { background: linear-gradient(135deg, #312e81 0%, #be185d 48%, #f59e0b 100%); }
+.rf-setup { background: rgba(2,6,23,0.86); backdrop-filter: blur(8px); }
+.rf-card { position: relative; z-index: 2; width: 100%; max-width: 400px; background: rgba(15,23,42,0.94); border: 1.5px solid rgba(255,255,255,0.2); border-radius: 22px; padding: 24px 20px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.55); }
+.rf-hero { width: 126px; height: 126px; margin: 0 auto 8px; }
+.rf-title { font-size: 23px; font-weight: 900; margin: 4px 0 8px; color: #fff; }
+.rf-desc { font-size: 13px; color: #cbd5e1; line-height: 1.45; margin: 0 0 14px; }
+.rf-row { display: flex; gap: 10px; justify-content: center; margin: 10px 0 14px; }
+.rf-pick { flex: 1; padding: 10px 8px; border-radius: 14px; cursor: pointer; background: rgba(255,255,255,0.07); color: #e2e8f0; border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; }
+.rf-pick.active { border-color: #f472b6; background: rgba(244,114,182,0.16); color: #fff; }
+.rf-input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1.5px solid rgba(148,163,184,0.4); background: #0f172a; color: #fff; font-size: 14px; text-align: center; margin-bottom: 12px; }
+.rf-btn { width: 100%; border: none; border-radius: 12px; padding: 11px 16px; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 6px; }
+.rf-btn-pink { background: #ec4899; color: #fff; }
+.rf-btn-green { background: #10b981; color: #052e16; }
+.rf-btn-dark { background: rgba(255,255,255,0.12); color: #f8fafc; }
+.rf-confetti { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 3px; animation: rf-fall linear infinite; }
+.rf-happy { animation: rf-bob 2.2s ease-in-out infinite; }
+.rf-sweat { animation: rf-shake 0.7s ease-in-out infinite; }
+.rf-frozen { animation: rf-shiver 0.25s linear infinite; filter: saturate(0.65); }
+.rf-dance { animation: rf-dance 0.62s ease-in-out infinite; transform-origin: center bottom; }
+@keyframes rf-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes rf-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-2px) rotate(-3deg); } 75% { transform: translateX(2px) rotate(3deg); } }
+@keyframes rf-shiver { 0%,100% { transform: translateX(0); } 50% { transform: translateX(2px); } }
+@keyframes rf-dance { 0%,100% { transform: translateY(0) scaleX(1.06) scaleY(0.94) rotate(-7deg); } 50% { transform: translateY(-20px) scaleX(0.94) scaleY(1.07) rotate(7deg); } }
+@keyframes rf-fall { 0% { transform: translateY(-30px) rotate(0deg); } 100% { transform: translateY(110vh) rotate(720deg); } }
+@keyframes rf-drop { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }

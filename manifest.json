@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "ReelFreeze",
+  "version": "1.0.0",
+  "description": "Local-only Instagram Reels counter with rotating guilt messages, freeze lock, and dancing celebrations.",
+  "permissions": ["storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ReelFreeze"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
