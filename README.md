@@ -29,3 +29,8 @@ All counts, settings, history, and custom roasts stay strictly in `chrome.storag
 ## Contributors
 - Seelam Venkata Chaitra (@svchaitra2006-sudo)
 - V. Dileep Kumar Reddy (@yoursdilip06)
+
+
+## Contributors
+- Seelam Venkata Chaitra (@svchaitra2006-sudo)
+- V. Dileep Kumar Reddy (@yoursdilip06)
